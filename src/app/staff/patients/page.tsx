@@ -24,7 +24,7 @@ export default async function PatientsPage() {
         {/* Searching is a patient read, so it is recorded; names never travel in the address bar. */}
         <p className="section-description">Register someone new, or find an existing record to correct it or invite them to the portal. Every search is recorded against your account.</p></div></div>
     </div>
-    <Patients mailConfigured={mailConfigured()} review={review} />
+    <Patients mailConfigured={mailConfigured()} review={review} showEmail={actor.role === "admin"} />
   </AppShell>;
 }
 

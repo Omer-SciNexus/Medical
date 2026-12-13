@@ -11,7 +11,7 @@ import { roleAllowsPurpose, hasFreshTotp } from "./policy";
 import { summariseRecordAccess, RECORD_ACCESS_PAGE_EVENTS } from "./record-access";
 import { digest, newToken } from "./crypto";
 import { revokeAllSessions } from "./sessions";
-import { appendAudit, clearMfaEnrollment, createEmergencyRelationship, createInvitation, findClinicByRequestCode, findClinicSettings, findClinicUser, findPortalAccount, findUserByEmail, findUserById, hasCareRelationship, insertCareRelationships, listAuditEvents, listClinicians, listNamesOfUsers, listRecordAccessEvents, listClinicPeople, listInvitations, listLiveRelationships, listPendingPatientInvitations, listPortalAccountsFor, revokeInvitation, revokeRelationship, rotateInvitation, setUserActive, verifyAuditChainFrom, latestCheckpoint, summariseAuditOutcomes, exportAuditEvents } from "./repository";
+import { appendAudit, clearMfaEnrollment, createEmergencyRelationship, createInvitation, findClinicByRequestCode, findClinicSettings, findClinicUser, findPortalAccount, findUserByEmail, findUserById, hasCareRelationship, insertCareRelationships, listAuditEvents, listClinicians, listNamesOfUsers, listRecordAccessEvents, listClinicPeople, listInvitations, listLiveRelationships, listPendingPatientInvitations, listPortalAccountsFor, listPortalAccountEmailsFor,revokeInvitation, revokeRelationship, rotateInvitation, setUserActive, verifyAuditChainFrom, latestCheckpoint, summariseAuditOutcomes, exportAuditEvents } from "./repository";
 
 export class AccessDeniedError extends Error {
   constructor() { super("You do not have permission to access this record."); this.name = "AccessDeniedError"; }
@@ -262,6 +262,24 @@ export async function listPortalLinks(inputActor: Actor, patientIds: string[]) {
   const ids = z.array(z.uuid()).max(100).parse(patientIds);
   const [accounts, pending] = await Promise.all([listPortalAccountsFor(actor.clinicId, ids), listPendingPatientInvitations(actor.clinicId, ids)]);
   return { accounts, pending };
+}
+/**
+ * A patient's email, for administrators only: the portal account's address, or the address a
+ * pending invitation went to. The front desk sees only whether an account exists. Reading the
+ * addresses is recorded, separately from the patient list or search it accompanies.
+ */
+export async function listPatientEmails(inputActor: Actor, patientIds: string[]) {
+  const actor = actorSchema.parse(inputActor);
+  await requireAdmin(actor);
+  const ids = z.array(z.uuid()).max(100).parse(patientIds);
+  if (!ids.length) return [];
+  const [accounts, pending] = await Promise.all([listPortalAccountEmailsFor(actor.clinicId, ids), listPendingPatientInvitations(actor.clinicId, ids)]);
+  const emails = new Map<string, string>();
+  for (const invitation of pending) if (invitation.patientId) emails.set(invitation.patientId, invitation.email);
+  // A claimed account is the address in use, so it wins over an older invitation.
+  for (const account of accounts) if (account.patientId) emails.set(account.patientId, account.email);
+  await appendAudit({ clinicId: actor.clinicId, actorId: actor.id, action: "identity.patient_emails_read", purpose: "administration", outcome: "allowed", reason: `${emails.size} of ${ids.length}` });
+  return [...emails].map(([patientId, email]) => ({ patientId, email }));
 }
 export async function revokePersonSessions(inputActor: Actor, input: unknown) {
   const actor = actorSchema.parse(inputActor);

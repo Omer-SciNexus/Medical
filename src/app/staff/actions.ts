@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { assertSameOrigin, invitePatientPortal, resendPatientPortalInvitation, listPortalLinks, type Actor } from "@/modules/identity";
+import { assertSameOrigin, invitePatientPortal, resendPatientPortalInvitation, listPatientEmails, listPortalLinks, type Actor } from "@/modules/identity";
 import { advanceAppointment, correctPatient, getPatientDetails, PossibleDuplicateError, listPatients, registerPatient, searchPatients } from "@/modules/scheduling";
 import { closeFollowUp, sendFollowUpReminderNow, declineAppointmentRequest, findRequestMatches, linkAppointmentRequestToPatient, registerAndInviteFromRequest } from "@/modules/scheduling";
 import { patientAge } from "@/modules/clinical";
@@ -14,19 +14,22 @@ const PATIENTS = "/staff/patients";
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
 
 /** An age, never a date of birth: a search result reaches the browser the same way a queue does. */
-export type PatientMatch = { id: string; givenName: string; surname: string; age: number; sex: string; mrn: string; portal: "none" | "invited" | "active" | "deactivated"; invitationId?: string };
+export type PatientMatch = { id: string; givenName: string; surname: string; age: number; sex: string; mrn: string; portal: "none" | "invited" | "active" | "deactivated"; invitationId?: string; email?: string };
 export type SearchResult = { ok: true; matches: PatientMatch[] } | { ok: false; error: string };
 
 export type PatientPage = { ok: true; patients: PatientMatch[]; page: number; pageSize: number; total: number } | { ok: false; error: string };
 
 type PatientRow = { id: string; givenName: string; surname: string; birthDate: string; sex: string; mrn: string };
 async function withPortal(actor: Actor, rows: PatientRow[]): Promise<PatientMatch[]> {
-  const links = await listPortalLinks(actor, rows.map((row) => row.id));
+  const ids = rows.map((row) => row.id);
+  // Only an administrator's rows carry an email; the front desk's never leave the server with one.
+  const [links, emails] = await Promise.all([listPortalLinks(actor, ids), actor.role === "admin" ? listPatientEmails(actor, ids) : []]);
   return rows.map((row) => {
     const account = links.accounts.find((candidate) => candidate.patientId === row.id);
     const pending = links.pending.find((candidate) => candidate.patientId === row.id);
     return { id: row.id, givenName: row.givenName, surname: row.surname, age: patientAge(row.birthDate), sex: row.sex, mrn: row.mrn,
-      portal: account ? (account.active ? "active" : "deactivated") : pending ? "invited" : "none", invitationId: pending?.id };
+      portal: account ? (account.active ? "active" : "deactivated") : pending ? "invited" : "none", invitationId: pending?.id,
+      email: emails.find((candidate) => candidate.patientId === row.id)?.email };
   });
 }
 export async function searchPatientsAction(term: string): Promise<SearchResult> {
