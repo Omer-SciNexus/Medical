@@ -240,6 +240,11 @@ export async function listPortalAccountsFor(clinicId: string, patientIds: string
   return getDb().select({ patientId: users.patientId, id: users.id, active: users.active })
     .from(users).where(and(eq(users.clinicId, clinicId), inArray(users.patientId, patientIds))).limit(100);
 }
+export async function listPortalAccountEmailsFor(clinicId: string, patientIds: string[]) {
+  if (!patientIds.length) return [];
+  return getDb().select({ patientId: users.patientId, email: users.email })
+    .from(users).where(and(eq(users.clinicId, clinicId), inArray(users.patientId, patientIds))).limit(100);
+}
 export async function listPendingPatientInvitations(clinicId: string, patientIds: string[]) {
   if (!patientIds.length) return [];
   return getDb().select({ id: invitations.id, patientId: invitations.patientId, email: invitations.email, expiresAt: invitations.expiresAt })

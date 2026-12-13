@@ -15,7 +15,7 @@ const portalLabel = { none: "no account", invited: "link sent", active: "portal 
 export type RecentRegistration = { id: string; givenName: string; surname: string; age: number; sex: string; mrn: string; registeredBy: string; registeredAt: string; correctedBy: string | null };
 type Review = { days: number; registrations: RecentRegistration[] } | null | undefined;
 
-export function Patients({ mailConfigured, review }: { mailConfigured: boolean; review?: Review }) {
+export function Patients({ mailConfigured, review, showEmail = false }: { mailConfigured: boolean; review?: Review; showEmail?: boolean }) {
   const [term, setTerm] = React.useState("");
   const [result, setResult] = React.useState<SearchResult | null>(null);
   const [searching, setSearching] = React.useState(false);
@@ -130,7 +130,7 @@ export function Patients({ mailConfigured, review }: { mailConfigured: boolean; 
       <div className="specimen-topline"><strong>Matches</strong><span>{result.matches.length === 25 ? "first 25" : `${result.matches.length} found`}</span></div>
       {!result.matches.length ? <div className="state-panel" style={{ textAlign: "center", minHeight: 0, padding: "32px 24px" }}>
         <h3>Nothing matched</h3><p>Check the spelling, or register the patient above.</p>
-      </div> : <PatientTable caption="Patients matching the search" patients={result.matches} onEdit={edit} onInvite={startInvite} resendAction={resend} resendPending={resendPending} />}
+      </div> : <PatientTable caption="Patients matching the search" patients={result.matches} showEmail={showEmail} onEdit={edit} onInvite={startInvite} resendAction={resend} resendPending={resendPending} />}
       <div className="queue-footer"><span>An age is shown here, never a date of birth. Opening a chart is a separate, authorized step.</span></div>
     </div> : null}
 
@@ -139,7 +139,7 @@ export function Patients({ mailConfigured, review }: { mailConfigured: boolean; 
       <div className="specimen-topline"><strong>All patients</strong><span>{list.total === 1 ? "1 registered" : `${list.total} registered`}</span></div>
       {!list.patients.length ? <div className="state-panel" style={{ textAlign: "center", minHeight: 0, padding: "32px 24px" }}>
         <h3>No patients yet</h3><p>Patients you register above appear here.</p>
-      </div> : <PatientTable caption="All registered patients, by surname" patients={list.patients} onEdit={edit} onInvite={startInvite} resendAction={resend} resendPending={resendPending} />}
+      </div> : <PatientTable caption="All registered patients, by surname" patients={list.patients} showEmail={showEmail} onEdit={edit} onInvite={startInvite} resendAction={resend} resendPending={resendPending} />}
       <div className="queue-footer">
         <span>By surname. {list.total ? `Showing ${(list.page - 1) * list.pageSize + 1}–${(list.page - 1) * list.pageSize + list.patients.length} of ${list.total}.` : null}</span>
         {pages > 1 ? <div className="table-actions">
@@ -192,17 +192,18 @@ export function Patients({ mailConfigured, review }: { mailConfigured: boolean; 
   </>;
 }
 
-function PatientTable({ caption, patients, onEdit, onInvite, resendAction, resendPending }: { caption: string; patients: PatientMatch[]; onEdit: (id: string) => void; onInvite: (match: PatientMatch) => void; resendAction: (payload: FormData) => void; resendPending: boolean }) {
+function PatientTable({ caption, patients, showEmail, onEdit, onInvite, resendAction, resendPending }: { caption: string; patients: PatientMatch[]; showEmail: boolean; onEdit: (id: string) => void; onInvite: (match: PatientMatch) => void; resendAction: (payload: FormData) => void; resendPending: boolean }) {
   return <div className="table-scroll">
     <table className="clinical-table">
       <caption className="sr-only">{caption}</caption>
-      <thead><tr><th scope="col">Patient</th><th scope="col">Record number</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">Portal</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Patient</th><th scope="col">Record number</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">Portal</th>{showEmail ? <th scope="col">Email</th> : null}<th scope="col">Actions</th></tr></thead>
       <tbody>{patients.map((match) => <tr key={match.id}>
         <td>{clinicalName(match.givenName, match.surname)}</td>
         <td className="mono">{match.mrn}</td>
         <td className="numeric">{match.age}</td>
         <td>{match.sex}</td>
         <td><Badge tone={portalTone[match.portal]}>{portalLabel[match.portal]}</Badge></td>
+        {showEmail ? <td className="mono">{match.email ?? <span className="field-hint">none on file</span>}</td> : null}
         <td><div className="table-actions">
           <Button type="button" size="small" variant="ghost" onClick={() => onEdit(match.id)}><Pencil />Edit details</Button>
           {match.portal === "none" ? <Button type="button" size="small" variant="ghost" onClick={() => onInvite(match)}><Mail />Invite to portal</Button> : null}

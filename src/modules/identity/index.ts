@@ -1,7 +1,7 @@
 export type { Actor, AccessPurpose } from "./validators";
 export { assertCanAccessPatient, auditedPatientOperation, requestBreakGlass, recordScopedEvent, listCareProviders, getClinicSettings, readAuditLog, AccessDeniedError } from "./service";
 export { listPeople, invitePerson, resendPersonInvitation, revokePersonInvitation, setPersonActive, resetPersonMfa, revokePersonSessions, PersonAdminError } from "./service";
-export { invitePatientPortal, resendPatientPortalInvitation, listPortalLinks } from "./service";
+export { invitePatientPortal, resendPatientPortalInvitation, listPortalLinks, listPatientEmails } from "./service";
 export { grantWorkflowAccess, listAccessGrants, revokeAccessGrant } from "./service";
 export { recordSystemEvent, findPortalContact, describeRequestClinic, describeRequestClinicByCode, describeNotificationClinic, getMyRecordAccess } from "./service";
 export { newToken, digest } from "./crypto";

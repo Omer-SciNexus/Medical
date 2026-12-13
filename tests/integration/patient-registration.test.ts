@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { migrateDatabase } from "../../scripts/migrate";
 import { seedDatabase, seedId, seedIds } from "../../scripts/seed";
 import { encryptSecret } from "../../src/modules/identity/crypto";
-import { AccessDeniedError, PersonAdminError, invitePatientPortal, resendPatientPortalInvitation, listPortalLinks } from "../../src/modules/identity/service";
+import { AccessDeniedError, PersonAdminError, invitePatientPortal, resendPatientPortalInvitation, listPortalLinks, listPatientEmails } from "../../src/modules/identity/service";
 import { acceptInvitation } from "../../src/modules/identity/auth";
 import { AuthenticationError } from "../../src/modules/identity/errors";
 import { resolveSession } from "../../src/modules/identity/sessions";
@@ -256,6 +256,20 @@ describe("linking a portal account", () => {
     expect(links.pending.map((invitation) => invitation.patientId)).toContain(waiting.id);
     expect(links.accounts.map((account) => account.patientId)).toContain(seedIds.firstPatient);
     await expect(listPortalLinks(clinician(), [waiting.id])).rejects.toBeInstanceOf(AccessDeniedError);
+  });
+  it("shows a patient's email to an administrator only, and records the read", async () => {
+    const waiting = await registerPatient(staff(), newPatient("Epostali"));
+    const unlinked = await registerPatient(staff(), newPatient("Epostasiz"));
+    await invitePatientPortal(staff(), { patientId: waiting.id, email: "epostali@example.test", displayName: "Epostali" }, origin);
+    const account = await owner.query("SELECT email FROM users WHERE patient_id = $1", [seedIds.firstPatient]);
+    const emails = await listPatientEmails(admin(), [waiting.id, unlinked.id, seedIds.firstPatient]);
+    expect(emails).toContainEqual({ patientId: waiting.id, email: "epostali@example.test" });
+    expect(emails).toContainEqual({ patientId: seedIds.firstPatient, email: account.rows[0].email });
+    expect(emails.map((row) => row.patientId)).not.toContain(unlinked.id);
+    const read = await owner.query("SELECT count(*)::int AS count FROM audit_log WHERE action = 'identity.patient_emails_read' AND actor_id = $1", [seedIds.admin]);
+    expect(read.rows[0].count).toBeGreaterThanOrEqual(1);
+    await expect(listPatientEmails(staff(), [waiting.id])).rejects.toBeInstanceOf(AccessDeniedError);
+    await expect(listPatientEmails(clinician(), [waiting.id])).rejects.toBeInstanceOf(AccessDeniedError);
   });
   it("keeps a staff invitation free of any patient link", async () => {
     const rows = await owner.query("SELECT count(*)::int AS count FROM invitations WHERE role <> 'patient' AND patient_id IS NOT NULL");

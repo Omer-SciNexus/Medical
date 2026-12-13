@@ -40,7 +40,7 @@
     "drizzle-orm": "^0.45.2",
     "ioredis": "^6.0.0",
     "lucide-react": "^1.47.0",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "nodemailer": "^10.2.1",
     "otpauth": "^9.5.2",
     "pg": "^8.23.0",
@@ -49,7 +49,7 @@
     "react-dom": "^19.3.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.0",
-    "ws": "^8.22.0",
+    "ws": "^8.23.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
